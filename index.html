@@ -420,16 +420,7 @@ footer .logo{width:auto;height:70px}
 .vid{position:relative;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#101114;aspect-ratio:16/9;
   transition:border-color .35s,box-shadow .35s}
 .vid:hover{border-color:rgba(var(--ac-rgb),.5);box-shadow:0 18px 46px rgba(0,0,0,.5)}
-.vid video,.vid iframe{display:block;width:100%;height:100%;border:0;object-fit:cover;pointer-events:none}
-.vid-link{position:absolute;inset:0;z-index:2;cursor:pointer}
-.vid:hover .zoom{opacity:1;transform:none}
-.vid .snd{position:absolute;right:.9rem;bottom:.9rem;z-index:3;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;height:42px;min-width:42px;padding:0 1rem;
-  border-radius:99px;background:rgba(10,10,11,.65);backdrop-filter:blur(8px);border:1px solid var(--line2);color:#fff;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;
-  transition:background .3s,color .3s,border-color .3s,transform .3s var(--ease)}
-.vid .snd:hover,.vid .snd.on{background:var(--ac);color:#06130d;border-color:var(--ac)}
-.vid .snd:hover{transform:scale(1.05)}
-.vid .snd:not(.on) .i-on,.vid .snd.on .i-off{display:none}
-@media (max-width:560px){ .vid .snd{padding:0;width:42px} .vid .snd span{display:none} }
+.vid iframe{display:block;width:100%;height:100%;border:0}
 </style>
 </head>
 <body>
@@ -735,46 +726,20 @@ let sx = 0;
 box.addEventListener('touchstart', e => sx = e.touches[0].clientX, { passive:true });
 box.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - sx; if (Math.abs(d) > 55) show(i + (d < 0 ? 1 : -1)); }, { passive:true });
 
-/* ---------- Video de proyecto (YouTube: automático, en loop y sin sonido; el botón activa el audio) ---------- */
-let vio = null;
-const ytCmd = (f, func, args = []) => { if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event:'command', func, args }), '*'); };
-function killVideo(){ if (vio){ vio.disconnect(); vio = null; } }
-function initVid(root){
-  const f = $('.vid iframe', root), snd = $('.vid .snd', root); if (!f || !snd) return;
-  const lab = $('span', snd);
-  let muted = true;
-  snd.addEventListener('click', () => {
-    muted = !muted;
-    if (muted) ytCmd(f, 'mute');
-    else { ytCmd(f, 'unMute'); ytCmd(f, 'setVolume', [100]); ytCmd(f, 'playVideo'); }
-    snd.classList.toggle('on', !muted);
-    snd.setAttribute('aria-pressed', String(!muted));
-    lab.textContent = muted ? 'Activar sonido' : 'Silenciar';
-  });
-  // Se reproduce solo mientras está a la vista (con "reducir movimiento" no arranca solo)
-  vio = new IntersectionObserver(es => es.forEach(e => ytCmd(f, e.isIntersecting && !calm ? 'playVideo' : 'pauseVideo')), { threshold:.25 });
-  vio.observe(f.closest('.vid'));
-}
-
 /* ---------- Enrutador de vistas ---------- */
 const shape = m => m.w / m.h > 1.35 ? 'land' : (m.w / m.h < .8 ? 'tall' : '');
 function render(slug){
   const P = DATA.proyectos[slug]; if (!P) return false;
-  killVideo();
   const pics = DATA.img[slug].map(m => `<figure class="shot-i ${shape(m)} ${m.cut?'cut':''}" data-tag="${esc(m.tag)}">
     <img src="${m.d}" alt="${esc(m.alt)}" loading="lazy" decoding="async" width="${m.w}" height="${m.h}">
     <span class="zoom"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2M11 8.5v5M8.5 11h5"/></svg></span>
     <figcaption class="cap"><b>${esc(m.alt)}</b><span>${esc(m.tag)}</span></figcaption></figure>`).join('');
   const V = P.video;
-  const og = /^https?:/.test(location.origin) ? '&origin=' + encodeURIComponent(location.origin) : '';
   const vid = V ? `<section class="pvid" data-reveal="up">
     <h2>${esc(V.title)}</h2>
     <p>Si te interesa visualizar este material por completo haz clic <a href="${V.url}" target="_blank" rel="noopener noreferrer"><b>aquí</b></a>.</p>
     <div class="vid">
-      <iframe src="https://www.youtube.com/embed/${V.id}?si=${V.si}&autoplay=${calm?0:1}&mute=1&loop=1&playlist=${V.id}&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1${og}" title="${esc(V.title)}" loading="lazy" tabindex="-1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-      <a class="vid-link" href="${V.url}" target="_blank" rel="noopener noreferrer" aria-label="Ver ${esc(V.title)} completo en YouTube (se abre en otra pestaña)"></a>
-      <button type="button" class="snd" aria-pressed="false" aria-label="Activar o silenciar el sonido del video"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="i-off" d="m16 9 5 6M21 9l-5 6"/><path class="i-on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Activar sonido</span></button>
-      <span class="zoom" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      <iframe width="560" height="315" src="https://www.youtube.com/embed/${V.id}?si=${V.si}" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
     </div></section>` : '';
   proj.innerHTML = `<section class="phero" style="--c1-rgb:${P.rgb}">
     <p class="crumb"><a href="#inicio">Inicio</a> ${P.gname===P.t?'':` › <a href="#${P.gid}">${esc(P.gname)}</a>`} › <span>${esc(P.t)}</span></p>
@@ -785,7 +750,7 @@ function render(slug){
   <main>${vid}<section class="gal" aria-label="Galería de ${esc(P.t)}">${pics || '<p class="soon">Próximamente</p>'}</section></main>
   <div class="next"><a href="#/${P.next}"><span>Siguiente proyecto</span>
     <b>${esc(DATA.proyectos[P.next].t)}<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></b></a></div>`;
-  stagger(proj); watch(proj); bindShots(proj); initVid(proj);
+  stagger(proj); watch(proj); bindShots(proj);
   document.title = P.t + ' | Santiago Valle';
   return true;
 }
@@ -800,7 +765,7 @@ function route(){
     }
   }
   if (!home.hidden && h && h.length > 1 && !h.startsWith('#/')) return;   // ancla dentro de la portada
-  killVideo(); proj.hidden = true; home.hidden = false; proj.innerHTML = '';
+  proj.hidden = true; home.hidden = false; proj.innerHTML = '';
   document.title = 'Santiago Valle | Portafolio 2026';
   const t = h && h.length > 1 ? document.getElementById(h.slice(1)) : null;
   if (t) requestAnimationFrame(() => t.scrollIntoView({ behavior:'auto', block:'start' }));
